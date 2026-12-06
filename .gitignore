@@ -6,3 +6,11 @@
 __pycache__/
 *.py[cod]
 trash/
+
+/.venv/
+/*.egg-info/
+/models_info/saved_models/foundation/
+/results/foundation_models/
+/research/foundation_models/experiments.jsonl
+/docs/papers/*.pdf
+/docs/papers/*.part

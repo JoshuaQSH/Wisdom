@@ -2,6 +2,93 @@
 
 For the paper, please refer [HERE](https://zenodo.org/records/3628024).
 
+## Quick start for WISDOM-SAE and WISDOM-Circuit
+
+WISDOM-SAE measures combinations of clustered sparse autoencoder features.
+WISDOM-Circuit measures combinations of strengths in a signed circuit catalogue
+and reports node, edge, and path coverage. Both use build data to fit coverage
+and validation data for Bayesian optimization before scoring the test split.
+
+Run from the repository root on `extension/wisdom-foundation`. The example uses
+a CUDA GPU, `uv`, `curl`, and `jq`. The asset script downloads and verifies the
+pinned model weights and Qwen transcoders under `models_info/saved_models/foundation/`.
+
+```bash
+git switch extension/wisdom-foundation
+mkdir -p results/foundation_models/.cache
+export UV_CACHE_DIR="$PWD/results/foundation_models/.cache/uv"
+uv sync --locked --python 3.12.11 --extra foundation --extra tracing
+bash research/foundation_models/fetch_assets.sh
+```
+
+The dataset root is `/shared/storage/cs/scratch/lrr550/datasets`. IOI prompts are
+generated locally. The Qwen SAE needs the WikiText-2 training parquet. To try the
+vision workflow, set `TASK=imagenet` and provide the ImageNet `train/`, `val/`, and
+`imagenet_class_index.json` files. The dataset paths are listed in [pilot.json](research/foundation_models/pilot.json).
+
+```bash
+export HF_HUB_OFFLINE=1 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1
+TASK=ioi
+DEVICE=cuda:0
+run_foundation() {
+  uv run --no-sync python -m run_cases.foundation "$@" --task "$TASK" --profile smoke
+}
+
+run_foundation prepare --device cpu
+run_foundation train-sae --device "$DEVICE"
+run_foundation sae-sanity --device "$DEVICE"
+run_foundation trace-sanity --device "$DEVICE"
+for split in build bo_val; do
+  run_foundation collect --split "$split" --device "$DEVICE"
+  run_foundation trace --split "$split" --device "$DEVICE"
+done
+run_foundation bo --device cpu
+run_foundation collect --split test --device "$DEVICE"
+run_foundation trace --split test --device "$DEVICE"
+run_foundation evaluate --split test --device "$DEVICE"
+run_foundation report --device cpu
+```
+
+The smoke run uses 12 parents per split and writes these artifacts under
+`results/foundation_models/smoke/<task>/`.
+
+| Output | What to expect |
+| --- | --- |
+| `sae-sanity-detail.json` | Held-out reconstruction, loss recovery, and a hook sanity check. |
+| `circuit-sanity-detail.json`, `graphs-*/`, `catalogue.json` | Tracing and ablation checks, per-input graph chunks, and the fixed circuit catalogue. |
+| `frozen.json`, `trials-*.json` | Frozen units and cluster centers, with BO and equal-budget random-search histories. |
+| `heldout.json`, `heldout-assignments.npz` | Coverage numerators, denominators, and validity counts, plus held-out RQ metrics and per-input cluster IDs. |
+
+`report` writes `rq0.csv` through `rq5.csv`, `bo.csv`, and PDF plots under
+`results/foundation_models/smoke/`. The SAE checkpoint is saved separately under
+`models_info/saved_models/foundation/dictionaries/smoke/`.
+
+### Held-out pilot results
+
+The pilot used 216 held-out parents per task and four monitored units per fit.
+RQ2 Δ is guided-union coverage minus random-union coverage in percentage points,
+given as mean ± SD over seeds 41, 43, and 47. RQ4 reports mean Spearman correlation
+of coverage with class or location evenness in fixed-size suites.
+
+| Backbone and task | RQ2 SAE Δ (pp) | RQ2 Circuit Δ (pp) | RQ4 Spearman (native / SAE / circuit) |
+| --- | ---: | ---: | --- |
+| Qwen3-0.6B · SST-2 | +1.67 ± 4.01 | +0.65 ± 6.35 | 0.143 / 0.110 / 0.120 |
+| Qwen3-0.6B · IOI | +2.60 ± 3.25 | 0.00 ± 0.00 | 0.084 / 0.265 / undefined |
+| ViT-B/16 · ImageNet | 0.00 ± 0.00 | 0.00 ± 0.00 | 0.382 / 0.387 / 0.632 |
+
+IOI circuit coverage was constant across the RQ4 suites. BO and equal-budget
+random search had nearly identical validation utility in five of six settings.
+Random search led on ImageNet SAE.
+
+With the pilot datasets available, run these stages in order. Outputs go to
+`results/foundation_models/pilot/`.
+
+```bash
+bash research/foundation_models/run_pilot.sh calibrate
+bash research/foundation_models/run_pilot.sh test
+bash research/foundation_models/run_pilot.sh report
+```
+
 ## Prerequest
 
 We recommend using `uv` to create the virtual environment (`.venv`)  and control the Python libraries:
@@ -139,9 +226,8 @@ python run_wisdom.py \
 - [x] Per-group / per-layer testing 
       - [x] Support YOLOv11
       - [x] Support YOLOv5
-- [ ] Circuits-based path testing
-      - [ ] Support BERT
-      - [ ] Support LLMs (QWen, LLaMa, DeepSeek, etc.)
+- [x] Circuit path testing for Qwen3 and ViT-B/16
+- [ ] Circuit coverage for additional transformer backbones
 - [ ] Docker building
 
 ## Research Questions

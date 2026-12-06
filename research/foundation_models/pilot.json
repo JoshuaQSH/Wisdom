@@ -1,0 +1,70 @@
+{
+  "dataset_root": "/shared/storage/cs/scratch/lrr550/datasets",
+  "weights_root": "models_info/saved_models/foundation",
+  "output_root": "results/foundation_models",
+  "split_seed": 20261206,
+  "seeds": [41, 43, 47],
+  "training": {
+    "qwen_hook": "model.layers.14",
+    "vision_hook": "encoder.layers.encoder_layer_8",
+    "steps": 1500,
+    "lr": 0.001,
+    "expansion": 4,
+    "topk": 32,
+    "batch_activations": 256,
+    "train_activations": 65536,
+    "val_activations": 8192,
+    "tokens_per_doc": 128,
+    "relu_l1": 0.001
+  },
+  "datasets": {
+    "wikitext": "wikitext/b08601e04326c79dfdd32d625aee71d232d685c3/train.parquet",
+    "sst2": "hf_cache/datasets/glue/sst2/0.0.0/bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c",
+    "imagenet": "ImageNet"
+  },
+  "sizes": {
+    "smoke": {"build": 12, "bo_val": 12, "test": 12},
+    "pilot": {"build": 64, "bo_val": 72, "test": 216}
+  },
+  "graphs": {
+    "max_feature_nodes": 64,
+    "backward_batch": 16,
+    "catalogue_size": 32,
+    "edge_threshold": 0.0001,
+    "min_prevalence": 2
+  },
+  "search": {
+    "space": {"method": ["KMeans", "MiniBatchKMeans"], "n_clusters": [2, 3, 4], "ranking": ["importance", "magnitude"]},
+    "default": {"method": "KMeans", "n_clusters": 2, "ranking": "importance"},
+    "n_init": 3,
+    "n_iter": 5,
+    "group_size": 4,
+    "suite_size": 32,
+    "selection_fraction": 0.25,
+    "min_valid": 0.8,
+    "max_seconds_per_trial": 45,
+    "weights": {"fault_yield": 0.5, "diversity": 0.3, "stability": 0.2, "time": -0.1}
+  },
+  "evaluation": {
+    "rq1_examples": 48,
+    "rq1_doses": [1, 4],
+    "rq3_suite_size": 100,
+    "fault_percentages": [0, 1, 2, 3, 5, 7, 10],
+    "replicates_per_seed": 25,
+    "bootstrap_resamples": 400
+  },
+  "gates": {
+    "sae_target_ev": 0.7,
+    "sae_target_loss_recovery": 0.7,
+    "circuit_target_recovery": 0.5,
+    "max_gpu_hours": 8,
+    "max_artifact_gib": 20,
+    "concurrent_gpu_jobs": 1
+  },
+  "models": {
+    "text": {"source": "Qwen/Qwen3-0.6B", "revision": "c1899de289a04d12100db370d81485cdf75e47ca", "sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b"},
+    "vision": {"source": "torchvision vit_b_16 IMAGENET1K_V1", "sha256": "c867db91d3e12c6cbadabb610d73c24a546bf82d8c03a9fea34f43a712ddb0e9"},
+    "plt": {"source": "mwhanna/qwen3-0.6b-transcoders-lowl0", "revision": "f28e5268fa1f3f685e028a8ba64a553e862dc7c3", "tracer": "0.5.5"},
+    "pretrained_sae": {"source": "gzxiong/sae-qwen3-0.6b", "revision": "6398f8d9551739564a5ec3a90df29aabe90871bc"}
+  }
+}
